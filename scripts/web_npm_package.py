@@ -28,7 +28,7 @@ def workspace_version():
     return re.search(r'^version\s*=\s*"([^"]+)"', section, re.M)[1]
 
 
-def stage(source, out, version, without_fallback_font):
+def stage(source, out, version, without_fallback_font, package_name=None):
     missing = [name for name in RUNTIME + DOCUMENTS if not (source / name).is_file()]
     if missing or not (source / 'licenses').is_dir():
         raise SystemExit(f'{source} is not a complete browser build; missing {", ".join(missing) or "licenses/"}')
@@ -38,6 +38,8 @@ def stage(source, out, version, without_fallback_font):
         shutil.copy2(source / name, out / name)
     shutil.copytree(source / 'licenses', out / 'licenses')
     package = json.loads((ROOT / 'packages/erika_web/package.json').read_text())
+    if package_name:
+        package['name'] = package_name
     package['version'] = version
     readme = (out / 'README.md').read_text()
     # npm resolves a relative link against the repository, where the guides
@@ -61,9 +63,10 @@ def main():
     parser.add_argument('--version', default=workspace_version(), help='defaults to the Cargo workspace version')
     parser.add_argument('--without-fallback-font', action='store_true',
                         help='the runtime was built without the font; stage it as @aimessoft/liberika-web-nofont')
+    parser.add_argument('--name', help='override the manifest package name (e.g. a downstream fork publishing under its own scope)')
     args = parser.parse_args()
     out = args.out or ROOT / 'target/npm' / ('web-nofont' if args.without_fallback_font else 'web')
-    package = stage(args.source, out, args.version, args.without_fallback_font)
+    package = stage(args.source, out, args.version, args.without_fallback_font, args.name)
     print(f'{package["name"]}@{package["version"]}: {out}', flush=True)
 
 
